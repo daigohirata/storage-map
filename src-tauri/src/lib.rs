@@ -1,5 +1,7 @@
 use serde::Serialize;
 use std::collections::BTreeMap;
+#[cfg(target_os = "linux")]
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -119,10 +121,32 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
     let mut directories = 0_u64;
     let mut unreadable = 0_u64;
 
+    #[cfg(target_os = "linux")]
+    let mut seen_devices = HashSet::new();
     let walker = WalkDir::new(&root)
         .follow_links(false)
         .into_iter()
-        .filter_entry(|entry| !excluded(entry.path()));
+        .filter_entry(|entry| {
+            if excluded(entry.path()) { return false; }
+            #[cfg(target_os = "linux")]
+            {
+                use std::os::unix::fs::MetadataExt;
+                if let Ok(metadata) = entry.metadata() {
+                    let device = metadata.dev();
+                    let parent_device = entry.path().parent()
+                        .and_then(|parent| std::fs::metadata(parent).ok())
+                        .map(|parent| parent.dev());
+                    if entry.depth() == 0 {
+                        seen_devices.insert(device);
+                    } else if parent_device.is_some_and(|parent| parent != device)
+                        && !seen_devices.insert(device)
+                    {
+                        return false;
+                    }
+                }
+            }
+            true
+        });
 
     for next in walker {
         if cancelled.load(Ordering::Relaxed) { break; }

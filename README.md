@@ -21,6 +21,8 @@ npm install
 npm run tauri dev
 ```
 
+初回の `npm install` で生成される `package-lock.json` と、Cargo が生成する `src-tauri/Cargo.lock` は依存更新時に確認してコミットします。
+
 ## Git 運用
 
-初期ブランチは `main`。依存ロックファイル `package-lock.json` をコミットし、生成物・ビルド出力・環境変数ファイルは追跡しません。作業は短い説明的なコミットに分けます。
+初期ブランチは `main`。生成物・ビルド出力・環境変数ファイルは追跡しません。作業は短い説明的なコミットに分けます。
