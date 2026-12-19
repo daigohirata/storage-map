@@ -60,7 +60,7 @@ export default function App() {
       </header>
 
       <section className="intro">
-        <div><p className="eyebrow">DISK OVERVIEW</p><h1>ストレージの使い方を、<span>ひと目で。</span></h1><p className="subtitle">Mac 全体をスキャンして、容量を使っている場所を見つけます。</p></div>
+        <div><p className="eyebrow">DISK OVERVIEW</p><h1>ストレージの使い方を、<span>ひと目で。</span></h1><p className="subtitle">システム全体をスキャンして、容量を使っている場所を見つけます。</p></div>
         <div className="intro-actions">
           {progress ? <button className="button button-stop" onClick={cancelScan}><Square size={15} fill="currentColor" /> スキャンを停止</button> : <button className="button button-primary" onClick={startScan}><Play size={16} fill="currentColor" />{result ? "再スキャン" : "スキャンを開始"}</button>}
           {result && <span className="last-scan"><RefreshCw size={13} /> {result.elapsedSeconds.toFixed(1)} 秒で完了</span>}

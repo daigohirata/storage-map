@@ -1,28 +1,43 @@
 # Storage Map
 
-macOS / Linux 向けの読み取り専用ストレージ可視化アプリ。Tauri 2、Rust、React、TypeScript で構成します。
+macOS / Linux のシステムストレージを読み取り専用で調べるデスクトップアプリです。Tauri 2、Rust、React、TypeScript で構成しています。
 
-## 現在の初期実装
+## 機能
 
-- `/` からファイルシステムを読み取り専用で走査
-- ファイル内容を開かず、Unix の割当ブロック数から使用容量を集計
-- 進捗通知、停止、トップレベルフォルダの容量表示
-- Linux の `/proc`、`/sys`、`/dev`、`/run` と、macOS の重複データ・補助ボリュームを除外
-- 読めない項目はスキップして件数を表示
+- `/` から利用可能なファイルシステムをスキャン
+- ファイル内容を開かず、ファイルシステム上の割当容量を集計
+- 進捗・経過時間の表示とスキャンのキャンセル
+- 容量の大きいフォルダを一覧とツリーマップで表示し、階層を移動
+- 読み取れない項目をスキップし、件数を表示
+- Linux の仮想ファイルシステムと、macOS の重複データ・補助ボリュームを除外
 
-macOS のプライバシー保護領域ではフルディスクアクセスが必要なことがあります。OS の許可がない領域は読み取れません。Linux でもユーザー権限で読めない領域はスキップします。管理者権限には昇格しません。
+管理者権限への昇格やファイルの変更・削除は行いません。権限のない場所は集計できません。詳細と操作方法は [使い方ガイド](docs/USAGE.md) を参照してください。
 
-## 開発
+## 必要環境
 
-必要環境: Rust stable、Node.js、macOS の Xcode Command Line Tools、Linux の Tauri WebKitGTK 開発パッケージ。
+- Rust stable（rustup 推奨）
+- Node.js 20 以降と npm
+- macOS: Xcode Command Line Tools
+- Linux: Tauri 2 が必要とする WebKitGTK 4.1、Build Essentials、OpenSSL などの開発パッケージ
+
+## 開発起動
+
+初回のみ依存関係を取得します。
 
 ```sh
 npm install
-npm run tauri dev
 ```
 
-初回の `npm install` で生成される `package-lock.json` と、Cargo が生成する `src-tauri/Cargo.lock` は依存更新時に確認してコミットします。
+プロジェクトのルートで次を実行すると、フロントエンドの開発サーバーを起動してからデスクトップアプリを開きます。
 
-## Git 運用
+```sh
+npm run tauri:dev
+```
 
-初期ブランチは `main`。生成物・ビルド出力・環境変数ファイルは追跡しません。作業は短い説明的なコミットに分けます。
+フロントエンドだけをブラウザーで確認する場合は `npm run dev`、既にフロントエンドが起動している場合は `npm run tauri:run` を使えます。
+
+フロントエンドの型チェックと本番用ビルドは `npm run build` で実行できます。
+
+## Git
+
+依存ロックファイル `package-lock.json` と `src-tauri/Cargo.lock` を追跡します。ビルド生成物・依存パッケージ・環境変数ファイルは `.gitignore` で除外しています。

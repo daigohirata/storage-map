@@ -21,7 +21,7 @@ struct ScanProgress {
     elapsed_seconds: f64,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DirectorySize {
     path: String,
@@ -30,7 +30,7 @@ struct DirectorySize {
     is_directory: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ScanResult {
     root: String,
@@ -45,7 +45,10 @@ struct ScanResult {
 fn excluded(path: &Path) -> bool {
     #[cfg(target_os = "linux")]
     {
-        let first = path.components().nth(1).and_then(|c| c.as_os_str().to_str());
+        let first = path
+            .components()
+            .nth(1)
+            .and_then(|c| c.as_os_str().to_str());
         if matches!(first, Some("proc" | "sys" | "dev" | "run")) {
             return true;
         }
@@ -72,7 +75,10 @@ fn allocated_bytes(entry: &DirEntry) -> u64 {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        return entry.metadata().map(|m| m.blocks().saturating_mul(512)).unwrap_or(0);
+        return entry
+            .metadata()
+            .map(|m| m.blocks().saturating_mul(512))
+            .unwrap_or(0);
     }
     #[cfg(not(unix))]
     {
@@ -98,8 +104,12 @@ fn start_scan(app: AppHandle, control: State<'_, ScanControl>) -> Result<(), Str
             }
         }
         match result {
-            Ok(result) => { let _ = app.emit("scan:complete", result); }
-            Err(error) => { let _ = app.emit("scan:error", error); }
+            Ok(result) => {
+                let _ = app.emit("scan:complete", result);
+            }
+            Err(error) => {
+                let _ = app.emit("scan:error", error);
+            }
         }
     });
     Ok(())
@@ -127,13 +137,17 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
         .follow_links(false)
         .into_iter()
         .filter_entry(|entry| {
-            if excluded(entry.path()) { return false; }
+            if excluded(entry.path()) {
+                return false;
+            }
             #[cfg(target_os = "linux")]
             {
                 use std::os::unix::fs::MetadataExt;
                 if let Ok(metadata) = entry.metadata() {
                     let device = metadata.dev();
-                    let parent_device = entry.path().parent()
+                    let parent_device = entry
+                        .path()
+                        .parent()
                         .and_then(|parent| std::fs::metadata(parent).ok())
                         .map(|parent| parent.dev());
                     if entry.depth() == 0 {
@@ -149,14 +163,13 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
         });
 
     for next in walker {
-        if cancelled.load(Ordering::Relaxed) { break; }
+        if cancelled.load(Ordering::Relaxed) {
+            break;
+        }
         let entry = match next {
             Ok(entry) => entry,
-            Err(error) => {
+            Err(_) => {
                 unreadable += 1;
-                if let Some(path) = error.path() {
-                    if path.is_dir() { /* Continue scanning accessible siblings. */ }
-                }
                 continue;
             }
         };
@@ -169,33 +182,59 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
             let bytes = allocated_bytes(&entry);
             let mut parent = Some(path.as_path());
             while let Some(current) = parent {
-                if !current.starts_with(&root) { break; }
-                let slot = totals.entry(current.to_path_buf()).or_insert((0, current == root));
+                if !current.starts_with(&root) {
+                    break;
+                }
+                let slot = totals
+                    .entry(current.to_path_buf())
+                    .or_insert((0, current == root));
                 slot.0 = slot.0.saturating_add(bytes);
-                if current == root { break; }
+                if current == root {
+                    break;
+                }
                 parent = current.parent();
             }
         }
         if (files + directories) % 2048 == 0 {
-            let _ = app.emit("scan:progress", ScanProgress {
-                files_seen: files,
-                directories_seen: directories,
-                unreadable,
-                elapsed_seconds: started.elapsed().as_secs_f64(),
-            });
+            let _ = app.emit(
+                "scan:progress",
+                ScanProgress {
+                    files_seen: files,
+                    directories_seen: directories,
+                    unreadable,
+                    elapsed_seconds: started.elapsed().as_secs_f64(),
+                },
+            );
         }
     }
 
-    let items = totals.into_iter().map(|(path, (bytes, is_directory))| {
-        let name = if path == root { "/".to_string() } else {
-            path.file_name().unwrap_or_default().to_string_lossy().to_string()
-        };
-        DirectorySize { path: path.to_string_lossy().to_string(), name, bytes, is_directory }
-    }).collect();
+    let items = totals
+        .into_iter()
+        .map(|(path, (bytes, is_directory))| {
+            let name = if path == root {
+                "/".to_string()
+            } else {
+                path.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string()
+            };
+            DirectorySize {
+                path: path.to_string_lossy().to_string(),
+                name,
+                bytes,
+                is_directory,
+            }
+        })
+        .collect();
 
     Ok(ScanResult {
-        root: "/".into(), items, files_seen: files, directories_seen: directories,
-        unreadable, cancelled: cancelled.load(Ordering::Relaxed),
+        root: "/".into(),
+        items,
+        files_seen: files,
+        directories_seen: directories,
+        unreadable,
+        cancelled: cancelled.load(Ordering::Relaxed),
         elapsed_seconds: started.elapsed().as_secs_f64(),
     })
 }

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "tauri:dev": "sh scripts/dev.sh",
+    "tauri:run": "cd src-tauri && cargo run",
     "tauri": "tauri"
   },
   "dependencies": {
