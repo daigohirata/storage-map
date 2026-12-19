@@ -4,6 +4,15 @@ set -eu
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$project_root"
 
+if ! command -v cargo >/dev/null 2>&1 && [ -f "$HOME/.cargo/env" ]; then
+  . "$HOME/.cargo/env"
+fi
+
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "Cargo was not found. Install Rust with rustup, then retry." >&2
+  exit 1
+fi
+
 npm run dev -- --host 127.0.0.1 &
 vite_pid=$!
 
