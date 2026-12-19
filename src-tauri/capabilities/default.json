@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Main window can invoke the app's read-only storage scan commands.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:allow-open"]
 }

@@ -87,7 +87,13 @@ fn allocated_bytes(entry: &DirEntry) -> u64 {
 }
 
 #[tauri::command]
-fn start_scan(app: AppHandle, control: State<'_, ScanControl>) -> Result<(), String> {
+fn start_scan(root: String, app: AppHandle, control: State<'_, ScanControl>) -> Result<(), String> {
+    let root = PathBuf::from(root)
+        .canonicalize()
+        .map_err(|error| format!("スキャン対象を開けません: {error}"))?;
+    if !root.is_dir() {
+        return Err("スキャン対象にフォルダを指定してください".into());
+    }
     let cancelled = Arc::new(AtomicBool::new(false));
     {
         let mut active = control.0.lock().map_err(|e| e.to_string())?;
@@ -97,7 +103,7 @@ fn start_scan(app: AppHandle, control: State<'_, ScanControl>) -> Result<(), Str
         *active = Some(cancelled.clone());
     }
     std::thread::spawn(move || {
-        let result = scan_root(&app, cancelled.clone());
+        let result = scan_root(&app, root, cancelled.clone());
         if let Some(state) = app.try_state::<ScanControl>() {
             if let Ok(mut active) = state.0.lock() {
                 *active = None;
@@ -123,8 +129,11 @@ fn cancel_scan(control: State<'_, ScanControl>) -> Result<(), String> {
     Ok(())
 }
 
-fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, String> {
-    let root = PathBuf::from("/");
+fn scan_root(
+    app: &AppHandle,
+    root: PathBuf,
+    cancelled: Arc<AtomicBool>,
+) -> Result<ScanResult, String> {
     let started = Instant::now();
     let mut totals: BTreeMap<PathBuf, (u64, bool)> = BTreeMap::new();
     let mut files = 0_u64;
@@ -137,7 +146,10 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
         .follow_links(false)
         .into_iter()
         .filter_entry(|entry| {
-            if excluded(entry.path()) {
+            if entry.path() != root
+                && (root == Path::new("/") || cfg!(target_os = "linux"))
+                && excluded(entry.path())
+            {
                 return false;
             }
             #[cfg(target_os = "linux")]
@@ -229,7 +241,7 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
         .collect();
 
     Ok(ScanResult {
-        root: "/".into(),
+        root: root.to_string_lossy().to_string(),
         items,
         files_seen: files,
         directories_seen: directories,
@@ -241,6 +253,7 @@ fn scan_root(app: &AppHandle, cancelled: Arc<AtomicBool>) -> Result<ScanResult, 
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(ScanControl::default())
         .invoke_handler(tauri::generate_handler![start_scan, cancel_scan])
         .run(tauri::generate_context!())
